@@ -49,6 +49,10 @@ const DiscoverTv = () => {
   const router = useRouter();
   const [showFilters, setShowFilters] = useState(false);
   const preparedFilters = prepareFilterValues(router.query);
+  for (const key of ['animeSeason', 'animeGenres'] as const) {
+    const value = router.query[key];
+    if (typeof value === 'string' && value) preparedFilters[key] = value;
+  }
   const updateQueryParams = useUpdateQueryParams({});
 
   const {

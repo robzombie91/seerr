@@ -94,6 +94,8 @@ export const QueryFilterOptions = z.object({
   sortBy: z.string().optional(),
   primaryReleaseDateGte: z.string().optional(),
   primaryReleaseDateLte: z.string().optional(),
+  animeSeason: z.string().optional(),
+  animeGenres: z.string().optional(),
   firstAirDateGte: z.string().optional(),
   firstAirDateLte: z.string().optional(),
   studio: z.string().optional(),

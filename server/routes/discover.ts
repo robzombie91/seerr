@@ -13,6 +13,7 @@ import type {
   GenreSliderItem,
   WatchlistResponse,
 } from '@server/interfaces/api/discoverInterfaces';
+import discoverAnime from '@server/lib/anime/discover';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { mapProductionCompany } from '@server/models/Movie';
@@ -99,6 +100,11 @@ const MovieApiQuerySchema = QueryFilterOptions.omit({
 const TvApiQuerySchema = QueryFilterOptions.omit({
   certificationMode: true,
 }).extend({
+  animeSeason: z
+    .string()
+    .regex(/^(19[5-9][0-9]|20[0-9]{2})-(winter|spring|summer|fall)$/)
+    .optional(),
+  animeGenres: z.string().max(500).optional(),
   sortBy: z.enum(TvSortOptionsIterable).optional().catch(undefined),
 });
 
@@ -422,7 +428,14 @@ discoverRoutes.get('/tv', async (req, res, next) => {
     const query = TvApiQuerySchema.parse(req.query);
     const keywords = query.keywords;
     const excludeKeywords = query.excludeKeywords;
-    const data = await tmdb.getDiscoverTv({
+    const anime = query.animeSeason || query.animeGenres;
+    if (anime) {
+      query.language = 'ja';
+      query.genre = [
+        ...new Set(['16', ...(query.genre || '').split(',').filter(Boolean)]),
+      ].join(',');
+    }
+    const options: NonNullable<Parameters<typeof tmdb.getDiscoverTv>[0]> = {
       page: Number(query.page),
       sortBy: query.sortBy,
       language: req.locale ?? query.language,
@@ -450,7 +463,14 @@ discoverRoutes.get('/tv', async (req, res, next) => {
       certificationGte: query.certificationGte,
       certificationLte: query.certificationLte,
       certificationCountry: query.certificationCountry,
-    });
+    };
+    const data: Awaited<ReturnType<typeof tmdb.getDiscoverTv>> = anime
+      ? await discoverAnime(tmdb, {
+          ...options,
+          animeSeason: query.animeSeason,
+          animeGenres: query.animeGenres,
+        })
+      : await tmdb.getDiscoverTv(options);
 
     const media = await Media.getRelatedMedia(
       req.user,
