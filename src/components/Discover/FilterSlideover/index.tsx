@@ -5,6 +5,7 @@ import type { FilterOptions } from '@app/components/Discover/constants';
 import { countActiveFilters } from '@app/components/Discover/constants';
 import LanguageSelector from '@app/components/LanguageSelector';
 import {
+  ANIME_GENRE_ID,
   CompanySelector,
   GenreSelector,
   KeywordSelector,
@@ -21,6 +22,7 @@ import defineMessages from '@app/utils/defineMessages';
 import { XCircleIcon } from '@heroicons/react/24/outline';
 import Datepicker from '@seerr-team/react-tailwindcss-datepicker';
 import { useIntl } from 'react-intl';
+import AnimeFilters from './AnimeFilters';
 
 const messages = defineMessages('components.Discover.FilterSlideover', {
   filters: 'Filters',
@@ -65,6 +67,9 @@ const FilterSlideover = ({
   const updateQueryParams = useUpdateQueryParams({});
   const batchUpdateQueryParams = useBatchUpdateQueryParams({});
 
+  const anime =
+    type === 'tv' &&
+    Boolean(currentFilters.animeSeason || currentFilters.animeGenres);
   const dateGte =
     type === 'movie' ? 'primaryReleaseDateGte' : 'firstAirDateGte';
   const dateLte =
@@ -149,12 +154,31 @@ const FilterSlideover = ({
         </span>
         <GenreSelector
           type={type}
-          defaultValue={currentFilters.genre}
+          key={String(anime) + ':' + (currentFilters.genre || '')}
+          allowAnime={type === 'tv'}
+          defaultValue={[anime ? ANIME_GENRE_ID : null, currentFilters.genre]
+            .filter(Boolean)
+            .join(',')}
           isMulti
           onChange={(value) => {
-            updateQueryParams('genre', value?.map((v) => v.value).join(','));
+            const ids = value?.map((v) => v.value) || [];
+            const genre =
+              ids.filter((id) => id !== ANIME_GENRE_ID).join(',') || undefined;
+            if (type !== 'tv') return updateQueryParams('genre', genre);
+            if (!ids.includes(ANIME_GENRE_ID)) {
+              batchUpdateQueryParams({
+                genre,
+                animeSeason: undefined,
+                animeGenres: undefined,
+              });
+            } else {
+              batchUpdateQueryParams(
+                anime ? { genre } : { genre, animeGenres: 'all' }
+              );
+            }
           }}
         />
+        {anime && <AnimeFilters {...currentFilters} />}
         {type === 'tv' && (
           <>
             <span className="text-lg font-semibold">

@@ -114,6 +114,8 @@ interface DiscoverMovieOptions {
 interface DiscoverTvOptions {
   page?: number;
   language?: string;
+  airDateGte?: string;
+  airDateLte?: string;
   firstAirDateGte?: string;
   firstAirDateLte?: string;
   withRuntimeGte?: string;
@@ -769,6 +771,8 @@ class TheMovieDb extends ExternalAPI implements TvShowProvider {
     sortBy = 'popularity.desc',
     page = 1,
     language = this.locale,
+    airDateGte,
+    airDateLte,
     firstAirDateGte,
     firstAirDateLte,
     includeEmptyReleaseDate = false,
@@ -810,6 +814,8 @@ class TheMovieDb extends ExternalAPI implements TvShowProvider {
           region: this.discoverRegion || '',
           // Set our release date values, but check if one is set and not the other,
           // so we can force a past date or a future date. TMDB Requires both values if one is set!
+          'air_date.gte': airDateGte,
+          'air_date.lte': airDateLte,
           'first_air_date.gte':
             !firstAirDateGte && firstAirDateLte
               ? defaultPastDate

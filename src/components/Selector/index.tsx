@@ -143,8 +143,11 @@ export const CompanySelector = ({
   );
 };
 
+// Local option only. Never send this value to TMDB.
+export const ANIME_GENRE_ID = -16;
 type GenreSelectorProps = (BaseSelectorMultiProps | BaseSelectorSingleProps) & {
   type: 'movie' | 'tv';
+  allowAnime?: boolean;
 };
 
 export const GenreSelector = ({
@@ -153,6 +156,7 @@ export const GenreSelector = ({
   isDisabled,
   onChange,
   type,
+  allowAnime = false,
 }: GenreSelectorProps) => {
   const intl = useIntl();
   const [defaultDataValue, setDefaultDataValue] = useState<
@@ -169,6 +173,8 @@ export const GenreSelector = ({
 
       const response = await axios.get<TmdbGenre[]>(`/api/v1/genres/${type}`);
 
+      if (allowAnime)
+        response.data.unshift({ id: ANIME_GENRE_ID, name: 'Anime' });
       const genreData = genres
         .filter((genre) => response.data.find((gd) => gd.id === Number(genre)))
         .map((g) => response.data.find((gd) => gd.id === Number(g)))
@@ -181,10 +187,11 @@ export const GenreSelector = ({
     };
 
     loadDefaultGenre();
-  }, [defaultValue, type]);
+  }, [allowAnime, defaultValue, type]);
 
   const loadGenreOptions = async (inputValue: string) => {
     const results = await axios.get<TmdbGenre[]>(`/api/v1/genres/${type}`);
+    if (allowAnime) results.data.unshift({ id: ANIME_GENRE_ID, name: 'Anime' });
 
     return results.data
       .map((result) => ({
