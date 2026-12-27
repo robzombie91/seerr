@@ -13,3 +13,9 @@ The derived lookup databases in this directory are available under the [Open Dat
 - [Fribb/anime-lists](https://github.com/Fribb/anime-lists) provides the AniList to TMDB TV identifiers. anime-map.json is the TV and ONA subset and catalog-tv.json includes all TV mappings.
 - [manami-project/anime-offline-database](https://github.com/manami-project/anime-offline-database) provides the TV and ONA tags in genre-index.json, limited to the labels in groups.json and normalized to URL slugs.
 - These are December 2026 snapshots. They do not update automatically. Seasonal entries also use live AniList genres, tags and titles.
+
+## Genre relevance
+
+The offline tags only shortlist candidates. For filtered searches, the server verifies public anime IDs against AniList, in batches of up to 50, and caches the classifications in memory for 24 hours. The lookup sends IDs, never a Seerr API key or account data. If verification fails, the search can fail instead of showing unverified matches.
+
+Official genres come from the AniList genre field. Themes and demographics require a relevance rank of at least 70 out of 100 and exclude adult and spoiler tags. All selected labels must occur together on a strict majority of the mapped Japanese TV, TV short or ONA entries. All-year browsing favors released entries if available. Season searches vote only on entries in the selected quarter, with date overlap required for carry-overs. Sparse or inaccurate metadata can omit valid titles.

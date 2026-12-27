@@ -1,14 +1,23 @@
 'use strict';
 const mapping = require('./anime-map.json'); // Fribb/anime-lists, TV and ONA only
 const index = require('./genre-index.json');
-const groups = require('./groups.json');
-const slug = (x) => x.toLowerCase().replaceAll(' ', '-');
-const allowed = new Set(Object.values(groups).flat().map(slug));
-const bySeries = new Map();
+const {
+  allowed,
+  fields,
+  classify,
+  matches,
+  verify,
+} = require('./classification');
+// The unranked index is only a shortlist. Never return a tag match from it alone.
+const candidatesBySeries = new Map(),
+  entriesBySeries = new Map();
 for (const [ani, id] of Object.entries(mapping)) {
-  const tags = bySeries.get(id) || new Set();
+  const tags = candidatesBySeries.get(id) || new Set();
   for (const g of index[ani] || []) tags.add(g);
-  bySeries.set(id, tags);
+  candidatesBySeries.set(id, tags);
+  const entries = entriesBySeries.get(id) || [];
+  entries.push(Number(ani));
+  entriesBySeries.set(id, entries);
 }
 const known = new Set(Object.values(mapping));
 const seriesMap = { ...mapping, ...require('./catalog-tv.json') };
@@ -78,7 +87,7 @@ function schedule(key) {
         const query = `query($p:Int){
  Page(page:$p,perPage:50){pageInfo{hasNextPage}
  media(type:ANIME,${criterion},countryOfOrigin:"JP",format_in:[TV,TV_SHORT,ONA],isAdult:false,sort:ID){
- id genres tags{name isMediaSpoiler isAdult} status season seasonYear startDate{year month day} title{native english romaji}
+ id ${fields} status season seasonYear startDate{year month day} title{native english romaji}
  relations{edges{relationType node{id title{native}}}}
  }}}`;
         const r = await fetch('https://graphql.anilist.co', {
@@ -168,18 +177,9 @@ async function collect(tmdb, o) {
     seasonTags = new Map();
   function accept(id, m) {
     confirmed.add(id);
-    const tags = seasonTags.get(id) || new Set();
-    for (const g of [
-      ...m.genres,
-      ...m.tags
-        .filter((t) => !t.isMediaSpoiler && !t.isAdult)
-        .map((t) => t.name),
-    ]) {
-      const key = slug(g === 'Mahou Shoujo' ? 'Magical Girl' : g);
-      if (allowed.has(key)) tags.add(key);
-    }
-    if (!tags.size) for (const g of index[m.id] || []) tags.add(g);
-    seasonTags.set(id, tags);
+    const entries = seasonTags.get(id) || [];
+    entries.push(classify(m));
+    seasonTags.set(id, entries);
   }
   for (const m of list) {
     let id = seriesMap[m.id];
@@ -277,9 +277,7 @@ async function collect(tmdb, o) {
   return rows.map(
     ({ seasons, genres, networks, production_companies, ...x }) => ({
       ...x,
-      animeTags: seasonTags.get(x.id)?.size
-        ? seasonTags.get(x.id)
-        : bySeries.get(x.id),
+      animeTags: seasonTags.get(x.id),
     })
   );
 }
@@ -288,14 +286,24 @@ module.exports = async (tmdb, opts) => {
   const { animeGenres, ...base } = opts;
   const selected =
     animeGenres && animeGenres !== 'all' ? animeGenres.split('~') : [];
-  const matches = (tags) => selected.every((key) => tags?.has(key));
+
   if (selected.some((key) => !allowed.has(key)))
     return { page, results: [], total_pages: 0, total_results: 0 };
   const key = JSON.stringify([tmdb.discoverRegion, { ...base, page: 1 }]);
-  if (!base.animeSeason)
-    return browse(tmdb, base, page, key, selected, matches);
+  if (!base.animeSeason) return browse(tmdb, base, page, key, selected);
   const all = await cached(key, 1800000, () => collect(tmdb, base));
-  const rows = all.filter((x) => matches(x.animeTags));
+  const ongoingIds = all.filter((x) => !x.animeTags).map((x) => x.id);
+  const continuing = selected.length
+    ? await verify(
+        ongoingIds,
+        entriesBySeries,
+        selected,
+        windowFor(base.animeSeason)
+      )
+    : new Set();
+  const rows = all.filter(
+    (x) => matches(x.animeTags, selected) || continuing.has(x.id)
+  );
   return {
     page,
     results: rows.slice((page - 1) * 20, page * 20),
@@ -308,9 +316,11 @@ module.exports.ongoing = ongoing;
 Object.assign(module.exports, { windowFor, belongs });
 // Cache the ordered TMDB pages across genre combinations. Gather enough
 // matches for the requested page plus a lookahead for Seerr's infinite scroll.
-async function browse(tmdb, base, page, key, selected, matches) {
+async function browse(tmdb, base, page, key, selected) {
   const ids = new Set(
-    [...bySeries].filter(([, tags]) => matches(tags)).map(([id]) => id)
+    [...candidatesBySeries]
+      .filter(([, tags]) => selected.every((key) => tags.has(key)))
+      .map(([id]) => id)
   );
   const state = await cached('catalog:' + key, 1800000, async () => ({
     pages: new Map(),
@@ -334,14 +344,23 @@ async function browse(tmdb, base, page, key, selected, matches) {
     const pages = await Promise.all(
       Array.from({ length: Math.min(4, last - n + 1) }, () => get(n++))
     );
+    const batch = [];
     for (const data of pages) {
       last = Math.min(data.total_pages, 500);
       for (const x of data.results) {
         if (!ids.has(x.id) || seen.has(x.id) || !anime(x)) continue;
         seen.add(x.id);
-        rows.push(x);
+        batch.push(x);
       }
     }
+    if (selected.length) {
+      const accepted = await verify(
+        batch.map((x) => x.id),
+        entriesBySeries,
+        selected
+      );
+      rows.push(...batch.filter((x) => accepted.has(x.id)));
+    } else rows.push(...batch);
     if (n <= last && rows.length <= page * 20 && !state.pages.has(n))
       await pause(165);
   }
