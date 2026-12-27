@@ -54,6 +54,12 @@ const UserSettings = ({ children }: UserSettingsProps) => {
       regex: /\/settings(\/main)?$/,
     },
     {
+      text: 'Hidden Series',
+      route: '/settings/hidden-series',
+      regex: /\/settings\/hidden-series/,
+      hidden: !router.asPath.startsWith('/profile/'),
+    },
+    {
       text: intl.formatMessage(messages.menuChangePass),
       route: '/settings/password',
       regex: /\/settings\/password/,

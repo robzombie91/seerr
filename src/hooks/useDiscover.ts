@@ -1,3 +1,4 @@
+import useHiddenSeries from '@app/hooks/useHiddenSeries';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import { MediaStatus } from '@server/constants/media';
@@ -63,6 +64,7 @@ const useDiscover = <
 ): DiscoverResult<T, S> => {
   const settings = useSettings();
   const { hasPermission } = useUser();
+  const { ids: hiddenSeries } = useHiddenSeries();
   const { addToast } = useToasts();
   const intl = useIntl();
   const { data, error, size, setSize, isValidating, mutate } = useSWRInfinite<
@@ -122,6 +124,14 @@ const useDiscover = <
     return [...a, ...results];
   }, [] as T[]);
 
+  const hidePersonal =
+    endpoint !== '/api/v1/search' && !endpoint.endsWith('/watchlist');
+  const beforeHidden = titles.length;
+  if (hidePersonal)
+    titles = titles.filter(
+      (item) => item.mediaType !== 'tv' || !hiddenSeries.has(item.id)
+    );
+  const removed = beforeHidden - titles.length;
   if (settings.currentSettings.hideAvailable && hideAvailable) {
     titles = titles.filter(
       (i) =>
@@ -153,6 +163,12 @@ const useDiscover = <
     });
   }
 
+  // A fully hidden page must not prevent discovery of later visible results.
+  const hasMore = !!data?.length && (data.at(-1)?.totalPages ?? 0) > size;
+  useEffect(() => {
+    if (removed > 0 && titles.length < 20 && hasMore && !isValidating && !error)
+      void setSize(size + 1);
+  }, [removed, titles.length, hasMore, isValidating, error, setSize, size]);
   const isEmpty = !isLoadingInitialData && titles?.length === 0;
   const isReachingEnd =
     isEmpty ||

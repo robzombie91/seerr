@@ -5065,6 +5065,61 @@ paths:
           description: Successfully removed collection from blocklist
         '500':
           description: Error removing collection from blocklist
+  /hidden-series:
+    get:
+      summary: List the signed-in user's hidden series
+      responses:
+        '200':
+          description: Personal series preferences
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    tmdbId:
+                      type: integer
+                    title:
+                      type: string
+                    year:
+                      type: string
+                      nullable: true
+  /hidden-series/{tmdbId}:
+    parameters:
+      - in: path
+        name: tmdbId
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+    put:
+      summary: Hide a series from personal discovery and recommendations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title]
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                year:
+                  type: string
+                  pattern: '^[0-9]{4}$'
+      responses:
+        '204':
+          description: Hidden
+    delete:
+      summary: Restore a series to personal discovery and recommendations
+      responses:
+        '204':
+          description: Restored
   /watchlist:
     post:
       summary: Add media to watchlist

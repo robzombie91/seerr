@@ -6,6 +6,7 @@ import StatusBadgeMini from '@app/components/Common/StatusBadgeMini';
 import Tooltip from '@app/components/Common/Tooltip';
 import RequestModal from '@app/components/RequestModal';
 import ErrorCard from '@app/components/TitleCard/ErrorCard';
+import InterestButton from '@app/components/TitleCard/InterestButton';
 import Placeholder from '@app/components/TitleCard/Placeholder';
 import { useIsTouch } from '@app/hooks/useIsTouch';
 import useToasts from '@app/hooks/useToasts';
@@ -422,6 +423,9 @@ const TitleCard = ({
                       <MinusCircleIcon className={'h-3'} />
                     </Button>
                   ))}
+                {mediaType === 'tv' && (
+                  <InterestButton id={id} year={year} title={title} />
+                )}
                 {showHideButton &&
                   currentStatus !== MediaStatus.PROCESSING &&
                   currentStatus !== MediaStatus.AVAILABLE &&
@@ -431,6 +435,8 @@ const TitleCard = ({
                       buttonType={'ghost'}
                       className="z-40"
                       buttonSize={'sm'}
+                      aria-label="Blocklist for everyone"
+                      title="Blocklist for everyone"
                       onClick={() => setShowBlocklistModal(true)}
                     >
                       <EyeSlashIcon className={'h-3'} />

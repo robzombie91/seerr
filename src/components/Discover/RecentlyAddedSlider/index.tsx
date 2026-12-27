@@ -1,5 +1,6 @@
 import Slider from '@app/components/Slider';
 import TmdbTitleCard from '@app/components/TitleCard/TmdbTitleCard';
+import useHiddenSeries from '@app/hooks/useHiddenSeries';
 import { Permission, useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
 import type { MediaResultsResponse } from '@server/interfaces/api/mediaInterfaces';
@@ -13,13 +14,17 @@ const messages = defineMessages('components.Discover.RecentlyAddedSlider', {
 const RecentlyAddedSlider = () => {
   const intl = useIntl();
   const { hasPermission } = useUser();
+  const { ids: hiddenSeries } = useHiddenSeries();
   const { data: media, error: mediaError } = useSWR<MediaResultsResponse>(
     '/api/v1/media?filter=allavailable&take=20&sort=mediaAdded',
     { revalidateOnMount: true }
   );
 
+  const visible = media?.results.filter(
+    (item) => item.mediaType !== 'tv' || !hiddenSeries.has(item.tmdbId)
+  );
   if (
-    (media && !media.results.length && !mediaError) ||
+    (media && !visible?.length && !mediaError) ||
     !hasPermission([Permission.MANAGE_REQUESTS, Permission.RECENT_VIEW], {
       type: 'or',
     })
@@ -37,7 +42,7 @@ const RecentlyAddedSlider = () => {
       <Slider
         sliderKey="media"
         isLoading={!media}
-        items={(media?.results ?? []).map((item) => (
+        items={(visible ?? []).map((item) => (
           <TmdbTitleCard
             key={`media-slider-item-${item.id}`}
             id={item.id}
