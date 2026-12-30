@@ -291,19 +291,7 @@ module.exports = async (tmdb, opts) => {
     return { page, results: [], total_pages: 0, total_results: 0 };
   const key = JSON.stringify([tmdb.discoverRegion, { ...base, page: 1 }]);
   if (!base.animeSeason) return browse(tmdb, base, page, key, selected);
-  const all = await cached(key, 1800000, () => collect(tmdb, base));
-  const ongoingIds = all.filter((x) => !x.animeTags).map((x) => x.id);
-  const continuing = selected.length
-    ? await verify(
-        ongoingIds,
-        entriesBySeries,
-        selected,
-        windowFor(base.animeSeason)
-      )
-    : new Set();
-  const rows = all.filter(
-    (x) => matches(x.animeTags, selected) || continuing.has(x.id)
-  );
+  const rows = await seasonalRows(tmdb, base, key, selected);
   return {
     page,
     results: rows.slice((page - 1) * 20, page * 20),
@@ -371,3 +359,50 @@ async function browse(tmdb, base, page, key, selected) {
     total_pages: Math.ceil(rows.length / 20),
   };
 }
+
+async function seasonalRows(tmdb, base, key, selected) {
+  const all = await cached(key, 1800000, () => collect(tmdb, base));
+  const ongoingIds = all.filter((x) => !x.animeTags).map((x) => x.id);
+  const continuing = selected.length
+    ? await verify(
+        ongoingIds,
+        entriesBySeries,
+        selected,
+        windowFor(base.animeSeason)
+      )
+    : new Set();
+  const rows = all.filter(
+    (x) => matches(x.animeTags, selected) || continuing.has(x.id)
+  );
+  return rows;
+}
+
+// Intersect a ranked search page with the same broadcast window as Discover.
+// Without a season, verify just the series returned by this search.
+module.exports.searchIds = async (
+  tmdb,
+  rows,
+  { animeSeason, animeGenres, language }
+) => {
+  const candidates = rows.filter((x) => x.media_type === 'tv' && anime(x));
+  const selected =
+    animeGenres && animeGenres !== 'all' ? animeGenres.split('~') : [];
+  if (!candidates.length || selected.some((key) => !allowed.has(key)))
+    return new Set();
+  if (animeSeason) {
+    const base = {
+      page: 1,
+      language,
+      genre: '16',
+      originalLanguage: 'ja',
+      animeSeason,
+    };
+    const key = JSON.stringify([tmdb.discoverRegion, base]);
+    const season = await seasonalRows(tmdb, base, key, selected);
+    return new Set(season.map((x) => x.id));
+  }
+  const ids = candidates.map((x) => x.id).filter((id) => known.has(id));
+  return selected.length
+    ? verify(ids, entriesBySeries, selected)
+    : new Set(ids);
+};

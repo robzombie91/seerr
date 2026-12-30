@@ -1,6 +1,7 @@
 import TheMovieDb from '@server/api/themoviedb';
 import type { TmdbSearchMultiResponse } from '@server/api/themoviedb/interfaces';
 import Media from '@server/entity/Media';
+import discoverAnime from '@server/lib/anime/discover';
 import { findSearchProvider } from '@server/lib/search';
 import logger from '@server/logger';
 import { mapSearchResults } from '@server/models/Search';
@@ -33,19 +34,30 @@ searchRoutes.get('/', async (req, res, next) => {
       });
     }
 
+    let rows = results.results;
+    const { animeSeason, animeGenres } = req.query;
+    if (animeSeason || animeGenres) {
+      const ids = await discoverAnime.searchIds(new TheMovieDb(), rows, {
+        animeSeason,
+        animeGenres,
+        language: req.locale,
+      });
+      rows = rows.filter((x) => x.media_type === 'tv' && ids.has(x.id));
+    }
     const media = await Media.getRelatedMedia(
       req.user,
-      results.results.map((result) => ({
+      rows.map((result) => ({
         tmdbId: result.id,
         mediaType: result.media_type,
-      }))
+      })),
+      { includeActiveRequest: 'always' }
     );
 
     return res.status(200).json({
       page: results.page,
-      totalPages: results.total_pages,
+      totalPages: Math.min(500, results.total_pages),
       totalResults: results.total_results,
-      results: mapSearchResults(results.results, media),
+      results: mapSearchResults(rows, media),
     });
   } catch (e) {
     logger.debug('Something went wrong retrieving search results', {

@@ -150,3 +150,50 @@ test('Isekai excludes low-ranked spoilers and absent tags even when the offline 
   }
   assert.equal(request.mock.callCount(), 1);
 });
+
+test('anime search keeps returning TV shows, excludes movies and unrelated shows', async (t) => {
+  const id = Object.values(require('./anime-map.json'))[0];
+  const show = {
+    id,
+    media_type: 'tv',
+    original_language: 'ja',
+    origin_country: ['JP'],
+    genre_ids: [16],
+  };
+  const rows = [
+    show,
+    { ...show, id: 99999999, media_type: 'movie' },
+    { ...show, id: 99999998, original_language: 'en' },
+  ];
+  assert.deepEqual(
+    await discover.searchIds({}, rows, { animeGenres: 'all' }),
+    new Set([id])
+  );
+  t.mock.method(global, 'fetch', async () => ({
+    ok: true,
+    json: async () => ({
+      data: { Page: { media: [], pageInfo: { hasNextPage: false } } },
+    }),
+  }));
+  const tmdb = {
+    getDiscoverTv: async () => ({ results: [show], total_pages: 1 }),
+    getTvShowDetails: async () => ({
+      seasons: [{ air_date: '2025-09-01', season_number: 1 }],
+    }),
+    getTvSeason: async () => ({
+      episodes: ['2025-12-30', '2026-01-06'].map((air_date, i) => ({
+        air_date,
+        season_number: 1,
+        episode_number: i + 1,
+      })),
+    }),
+  };
+  assert.deepEqual(
+    await discover.searchIds(tmdb, rows, { animeSeason: '2026-winter' }),
+    new Set([id])
+  );
+  assert.deepEqual(
+    await discover.searchIds(tmdb, rows, { animeSeason: '2026-spring' }),
+    new Set()
+  );
+});

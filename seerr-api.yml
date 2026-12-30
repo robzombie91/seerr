@@ -5573,6 +5573,19 @@ paths:
         - search
       parameters:
         - in: query
+          name: animeGenres
+          schema:
+            type: string
+            maxLength: 500
+            pattern: '^[a-z-]+(~[a-z-]+)*$'
+        - in: query
+          name: animeSeason
+          description: Japanese animation airing during a calendar quarter
+          schema:
+            type: string
+            pattern: '^(19[5-9][0-9]|20[0-9]{2})-(winter|spring|summer|fall)$'
+            example: '2026-fall'
+        - in: query
           name: query
           required: true
           schema:

@@ -24,8 +24,12 @@ const years = (first: number, last: number) =>
 export default function AnimeFilters({
   animeSeason,
   animeGenres,
-}: FilterOptions) {
-  const change = useBatchUpdateQueryParams({});
+  onChange,
+}: FilterOptions & {
+  onChange?: (items: Record<string, string | undefined>) => void;
+}) {
+  const updateRoute = useBatchUpdateQueryParams({});
+  const change = onChange ?? updateRoute;
   const current = new Date().getFullYear();
   const selected = (animeGenres || '')
     .split('~')
